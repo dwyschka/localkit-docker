@@ -1,25 +1,40 @@
-FROM serversideup/php:8.4-fpm-nginx
+# PHP 8.5 on FrankenPHP (Caddy with PHP built in: no S6, no php-fpm, no nginx).
+# Configured with CADDY_* variables; NGINX_* and the S6 tooling do not apply here.
+FROM serversideup/php:8.5-frankenphp-v5.2.5 AS frankenphp-8.5
 
 ENV AUTORUN_ENABLED=true
-ENV NGINX_HTTP_PORT=80
-ENV NGINX_HTTPS_PORT=443
+ENV CADDY_HTTP_PORT=80
+ENV CADDY_HTTPS_PORT=443
 ENV SSL_MODE=mixed
-
-ARG TARGETARCH
-ARG TARGETPLATFORM
 
 USER root
 
 RUN install-php-extensions intl gd
 
 
-RUN set -ex; \
-    case "$TARGETPLATFORM" in \
-        "linux/amd64")  ARCH="amd64" ;; \
-        "linux/arm64")  ARCH="arm64" ;; \
-        "linux/arm/v7") ARCH="armv7" ;; \
-        *) echo "Unsupported platform: $TARGETPLATFORM" && exit 1 ;; \
-    esac; \
-    curl -fsSL -o /usr/local/bin/go2rtc \
-        "https://github.com/AlexxIT/go2rtc/releases/latest/download/go2rtc_linux_${ARCH}"; \
-    chmod +x /usr/local/bin/go2rtc
+FROM serversideup/php:8.5-fpm-nginx-v5.2.5 AS fpm-8.5
+
+ENV AUTORUN_ENABLED=true
+ENV NGINX_HTTP_PORT=80
+ENV NGINX_HTTPS_PORT=443
+ENV SSL_MODE=mixed
+
+USER root
+
+RUN install-php-extensions intl gd
+
+
+# PHP 8.4 on FPM/Nginx: this is what :latest means, and localkit builds
+# FROM ghcr.io/dwyschka/localkit-docker:latest, so it must stay 8.4 on
+# serversideup v5 (S6 Overlay 3.2.3.2, s6-rc.d + user-bundles.d layout).
+# Deliberately the last stage so a plain `docker build .` yields this image.
+FROM serversideup/php:8.4-fpm-nginx-v5.2.5 AS fpm-8.4
+
+ENV AUTORUN_ENABLED=true
+ENV NGINX_HTTP_PORT=80
+ENV NGINX_HTTPS_PORT=443
+ENV SSL_MODE=mixed
+
+USER root
+
+RUN install-php-extensions intl gd

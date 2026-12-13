@@ -17,6 +17,32 @@ jobs:
       packages: write
       id-token: write
 
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # 8.4 FPM/Nginx carries :latest, because localkit's Dockerfile builds
+          # FROM ghcr.io/dwyschka/localkit-docker:latest.
+          - target: fpm-8.4
+            cache-scope: fpm-8.4
+            tags: |
+              type=ref,event=branch,suffix=-8.4
+              type=raw,value=latest,enable={{is_default_branch}}
+              type=raw,value=8.4,enable={{is_default_branch}}
+              type=raw,value=8.4-fpm,enable={{is_default_branch}}
+          - target: fpm-8.5
+            cache-scope: fpm-8.5
+            tags: |
+              type=ref,event=branch,suffix=-8.5
+              type=raw,value=8.5,enable={{is_default_branch}}
+              type=raw,value=8.5-fpm,enable={{is_default_branch}}
+          - target: frankenphp-8.5
+            cache-scope: frankenphp-8.5
+            tags: |
+              type=ref,event=branch,suffix=-frankenphp
+              type=raw,value=frankenphp,enable={{is_default_branch}}
+              type=raw,value=8.5-frankenphp,enable={{is_default_branch}}
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v3
@@ -37,20 +63,16 @@ jobs:
         uses: docker/metadata-action@v5
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
-          tags: |
-            # Branch-Name als Tag (feature/foo → feature-foo)
-            type=ref,event=branch
+          tags: ${{ matrix.tags }}
 
-            # latest NUR für main
-            type=raw,value=latest,enable={{is_default_branch}}
-
-      - name: Build and push Docker image
+      - name: Build and push Docker image (${{ matrix.target }})
         uses: docker/build-push-action@v5
         with:
           context: .
+          target: ${{ matrix.target }}
           platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=${{ matrix.cache-scope }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.cache-scope }}
