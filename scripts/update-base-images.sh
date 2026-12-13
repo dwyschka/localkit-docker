@@ -29,6 +29,7 @@ published_pins() {
 }
 
 changed=false
+highest=""
 : >"${summary_file}"
 for base in "${bases[@]}"; do
   current=$(current_pin "$base")
@@ -52,6 +53,7 @@ for base in "${bases[@]}"; do
 
   # Never downgrade, in case the tag list came back incomplete.
   newest=$(printf '%s\n%s\n' "$current" "$latest_v5" | sort -V | tail -n1)
+  highest=$(printf '%s\n%s\n' "$highest" "$newest" | sed '/^$/d' | sort -V | tail -n1)
   if [ "$newest" = "$current" ]; then
     echo "${base}: ${current} (current)" >>"${summary_file}"
     continue
@@ -70,4 +72,6 @@ fi
 
 if [ -n "${GITHUB_OUTPUT:-}" ]; then
   echo "changed=${changed}" >>"${GITHUB_OUTPUT}"
+  # Highest pin in play, so the bump branch name can carry it.
+  echo "version=${highest}" >>"${GITHUB_OUTPUT}"
 fi
