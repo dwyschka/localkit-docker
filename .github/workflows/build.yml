@@ -21,13 +21,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # 8.4 FPM/Nginx carries :latest, because localkit's Dockerfile builds
-          # FROM ghcr.io/dwyschka/localkit-docker:latest.
+          # 8.4 FPM/Nginx carries :latest and :main, because localkit's
+          # Dockerfile builds FROM ghcr.io/dwyschka/localkit-docker:latest and
+          # the previous workflow also published :main on branches' default.
           - target: fpm-8.4
             cache-scope: fpm-8.4
             tags: |
               type=ref,event=branch,suffix=-8.4
               type=raw,value=latest,enable={{is_default_branch}}
+              type=raw,value=main,enable={{is_default_branch}}
               type=raw,value=8.4,enable={{is_default_branch}}
               type=raw,value=8.4-fpm,enable={{is_default_branch}}
           - target: fpm-8.5
