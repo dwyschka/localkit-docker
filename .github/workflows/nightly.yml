@@ -35,7 +35,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.base_ref || 'main' }}
+          ref: ${{ inputs.base_ref || github.ref_name }}
           fetch-depth: 0
 
       - name: Resolve newest serversideup/php v5 pins
