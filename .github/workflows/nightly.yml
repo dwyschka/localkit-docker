@@ -8,6 +8,11 @@ on:
   schedule:
     - cron: '0 2 * * *'
   workflow_dispatch:
+    inputs:
+      base_ref:
+        description: 'Ref to read the pins from. Leave empty for main; used for dry runs.'
+        required: false
+        type: string
 
 concurrency:
   group: nightly-base-image-bump
@@ -27,7 +32,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          ref: main
+          ref: ${{ inputs.base_ref || 'main' }}
           fetch-depth: 0
 
       - name: Resolve newest serversideup/php v5 pins
