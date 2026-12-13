@@ -12,7 +12,7 @@ USER root
 RUN install-php-extensions intl gd
 
 
-FROM serversideup/php:8.5-fpm-nginx-v5.2.5 AS fpm-8.5
+FROM serversideup/php:8.5-fpm-nginx-v5.2.4 AS fpm-8.5
 
 ENV AUTORUN_ENABLED=true
 ENV NGINX_HTTP_PORT=80
@@ -28,7 +28,7 @@ RUN install-php-extensions intl gd
 # FROM ghcr.io/dwyschka/localkit-docker:latest, so it must stay 8.4 on
 # serversideup v5 (S6 Overlay 3.2.3.2, s6-rc.d + user-bundles.d layout).
 # Deliberately the last stage so a plain `docker build .` yields this image.
-FROM serversideup/php:8.4-fpm-nginx-v5.2.5 AS fpm-8.4
+FROM serversideup/php:8.4-fpm-nginx-v5.2.4 AS fpm-8.4
 
 ENV AUTORUN_ENABLED=true
 ENV NGINX_HTTP_PORT=80

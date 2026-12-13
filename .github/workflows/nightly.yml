@@ -5,6 +5,9 @@ name: Nightly base image bump
 # tags (and in the floating tags). So "newest patches" means "newest v5 release
 # pin", and a nightly check is the right place to notice one.
 on:
+  push:
+    branches:
+      - 'tmp/coupled-pin-test'
   schedule:
     - cron: '0 2 * * *'
   workflow_dispatch:
