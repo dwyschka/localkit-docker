@@ -1,0 +1,108 @@
+name: Nightly base image bump
+
+# serversideup/php pins a `-vX.Y.Z` tag to one release: a pinned tag is written
+# once and never rebuilt, while PHP patches and OS fixes ship in new release
+# tags (and in the floating tags). So "newest patches" means "newest v5 release
+# pin", and a nightly check is the right place to notice one.
+on:
+  schedule:
+    - cron: '0 2 * * *'
+  workflow_dispatch:
+    inputs:
+      base_ref:
+        description: 'Ref to read the pins from. Leave empty for main; used for dry runs.'
+        required: false
+        type: string
+
+concurrency:
+  group: nightly-base-image-bump
+  cancel-in-progress: false
+
+jobs:
+  bump:
+    # Forks inherit the cron schedule; this one would open PRs in the wrong repo.
+    if: github.repository == 'dwyschka/localkit-docker'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.base_ref || 'main' }}
+          fetch-depth: 0
+
+      - name: Resolve newest serversideup/php v5 pins
+        id: bump
+        run: ./scripts/update-base-images.sh "$RUNNER_TEMP/summary.txt"
+
+      - name: Show result
+        run: |
+          cat "$RUNNER_TEMP/summary.txt" >> "$GITHUB_STEP_SUMMARY"
+          echo "changed=${{ steps.bump.outputs.changed }}"
+
+
+      - name: Commit bump to branch
+        if: steps.bump.outputs.changed == 'true'
+        run: |
+          # One branch per target pin, so a second upstream release does not
+          # rewrite the PR that is still waiting for a merge.
+          branch="chore/base-images-${{ steps.bump.outputs.version }}"
+          git config user.name "OpenHands"
+          git config user.email "openhands@all-hands.dev"
+          git checkout -B "$branch"
+          git add Dockerfile
+          git commit -m "chore: bump serversideup/php base images to ${{ steps.bump.outputs.version }}
+
+          $(cat "$RUNNER_TEMP/summary.txt")"
+          if git ls-remote --exit-code --heads origin "$branch" >/dev/null; then
+            git fetch --quiet origin "$branch:refs/remotes/origin/$branch"
+            git push --force-with-lease origin "$branch"
+          else
+            git push origin "$branch"
+          fi
+          echo "branch=$branch" >> "$GITHUB_OUTPUT"
+        id: commit
+
+      - name: Run the image build for the bumped branch
+        # A push with GITHUB_TOKEN does not trigger other workflows, so the PR
+        # would otherwise never be built. Dispatch it explicitly.
+        if: steps.bump.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run build.yml --ref "${{ steps.commit.outputs.branch }}"
+
+      - name: Open or update pull request
+        if: steps.bump.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BRANCH: ${{ steps.commit.outputs.branch }}
+        run: |
+          {
+            echo "This PR was created by an AI agent (OpenHands) on behalf of @dwyschka."
+            echo
+            echo "Nightly check of [serversideup/php](https://hub.docker.com/r/serversideup/php) for a newer v5 release."
+            echo "A pinned \`-vX.Y.Z\` tag is written once per upstream release and never rebuilt, so a new release is exactly when the base image has to move."
+            echo
+            echo '```'
+            cat "$RUNNER_TEMP/summary.txt"
+            echo '```'
+            echo
+            echo "Bumped by the [Nightly base image bump](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}) run."
+            echo "The image build for this branch was dispatched from that run; merge once it is green."
+            echo
+            echo "Only the \`FROM\` pins change. No PHP version, flavour, published tag or \`ENV\` here is affected, so \`:latest\` stays PHP 8.4 FPM/Nginx."
+          } > "$RUNNER_TEMP/body.md"
+
+          if [ "$(gh pr view "$BRANCH" --json state -q .state 2>/dev/null)" = "OPEN" ]; then
+            gh pr edit "$BRANCH" --body-file "$RUNNER_TEMP/body.md"
+          else
+            gh pr create \
+              --base main \
+              --head "$BRANCH" \
+              --title "chore: bump serversideup/php base images" \
+              --body-file "$RUNNER_TEMP/body.md"
+          fi
