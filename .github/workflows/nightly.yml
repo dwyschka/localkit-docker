@@ -59,6 +59,7 @@ jobs:
 
           $(cat "$RUNNER_TEMP/summary.txt")"
           if git ls-remote --exit-code --heads origin "$branch" >/dev/null; then
+            git fetch --quiet origin "$branch:refs/remotes/origin/$branch"
             git push --force-with-lease origin "$branch"
           else
             git push origin "$branch"
