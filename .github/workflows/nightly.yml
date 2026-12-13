@@ -5,6 +5,9 @@ name: Nightly base image bump
 # tags (and in the floating tags). So "newest patches" means "newest v5 release
 # pin", and a nightly check is the right place to notice one.
 on:
+  push:
+    branches:
+      - 'tmp/nightly-dryrun'
   schedule:
     - cron: '0 2 * * *'
   workflow_dispatch:
@@ -32,7 +35,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.base_ref || 'main' }}
+          ref: ${{ inputs.base_ref || github.ref_name }}
           fetch-depth: 0
 
       - name: Resolve newest serversideup/php v5 pins
